@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VPN 控制面板</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+header { background: #1a1d2e; border-bottom: 1px solid #2d3148; padding: 16px 32px; display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: .5px; }
+.logo { width: 32px; height: 32px; background: linear-gradient(135deg, #6366f1, #8b5cf6); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+
+.layout { display: grid; grid-template-columns: 320px 1fr; gap: 0; height: calc(100vh - 65px); }
+
+.sidebar { background: #13151f; border-right: 1px solid #2d3148; padding: 24px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+
+.card { background: #1a1d2e; border: 1px solid #2d3148; border-radius: 12px; padding: 16px; }
+.card h3 { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-bottom: 12px; }
+
+.mode-tabs { display: flex; gap: 8px; }
+.mode-tab { flex: 1; padding: 8px; border: 1px solid #2d3148; border-radius: 8px; background: transparent; color: #94a3b8; cursor: pointer; font-size: .875rem; transition: all .2s; }
+.mode-tab.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: .75rem; color: #64748b; margin-bottom: 4px; }
+.field input { width: 100%; background: #0f1117; border: 1px solid #2d3148; border-radius: 6px; padding: 8px 10px; color: #e2e8f0; font-size: .875rem; outline: none; transition: border-color .2s; }
+.field input:focus { border-color: #6366f1; }
+
+.status-row { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; flex-shrink: 0; }
+.dot.on { background: #22c55e; box-shadow: 0 0 6px #22c55e88; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+.uptime { font-size: .75rem; color: #64748b; margin-top: 4px; }
+
+.btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .2s; }
+.btn-start { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; }
+.btn-start:hover { opacity: .9; transform: translateY(-1px); }
+.btn-stop { background: #ef4444; color: #fff; }
+.btn-stop:hover { background: #dc2626; }
+.btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+.log-panel { display: flex; flex-direction: column; padding: 24px; gap: 12px; }
+.log-panel h3 { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
+.log-toolbar { display: flex; gap: 8px; align-items: center; }
+.log-toolbar button { padding: 4px 12px; background: #1a1d2e; border: 1px solid #2d3148; border-radius: 6px; color: #94a3b8; font-size: .75rem; cursor: pointer; }
+.log-toolbar button:hover { border-color: #6366f1; color: #e2e8f0; }
+.log-viewer { flex: 1; background: #0a0c14; border: 1px solid #2d3148; border-radius: 10px; padding: 16px; overflow-y: auto; font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: .8rem; line-height: 1.6; }
+.log-entry { display: flex; gap: 10px; }
+.log-time { color: #475569; flex-shrink: 0; }
+.log-level { flex-shrink: 0; width: 40px; }
+.log-level.INFO { color: #6366f1; }
+.log-level.WARN, .log-level.WARNING { color: #f59e0b; }
+.log-level.ERROR { color: #ef4444; }
+.log-msg { color: #cbd5e1; word-break: break-all; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🔒</div>
+  <h1>SEU VPN 控制面板</h1>
+</header>
+
+<div class="layout">
+  <div class="sidebar">
+    <!-- 模式选择 -->
+    <div class="card">
+      <h3>运行模式</h3>
+      <div class="mode-tabs">
+        <button class="mode-tab active" onclick="setMode('server')">服务端</button>
+        <button class="mode-tab" onclick="setMode('client')">客户端</button>
+      </div>
+    </div>
+
+    <!-- 配置 -->
+    <div class="card">
+      <h3>配置</h3>
+      <div class="field" id="field-ip" style="display:none">
+        <label>服务器地址</label>
+        <input id="cfg-ip" type="text" value="127.0.0.1">
+      </div>
+      <div class="field">
+        <label>端口</label>
+        <input id="cfg-port" type="number" value="4433" min="1" max="65535">
+      </div>
+    </div>
+
+    <!-- 状态 -->
+    <div class="card">
+      <h3>状态</h3>
+      <div class="status-row">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-text">未运行</span>
+      </div>
+      <div class="uptime" id="uptime-text"></div>
+    </div>
+
+    <!-- 控制按钮 -->
+    <button class="btn btn-start" id="btn-main" onclick="toggleVPN()">启动 VPN</button>
+  </div>
+
+  <div class="log-panel">
+    <div class="log-toolbar">
+      <h3>运行日志</h3>
+      <button onclick="clearLogs()">清空</button>
+      <button onclick="toggleAutoScroll()">自动滚动: <span id="scroll-label">开</span></button>
+    </div>
+    <div class="log-viewer" id="log-viewer"></div>
+  </div>
+</div>
+
+<script>
+let mode = 'server';
+let autoScroll = true;
+// 每个模式独立的状态
+let state = {
+  server: { running: false, logOffset: 0 },
+  client: { running: false, logOffset: 0 },
+};
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (m === 'server')));
+  document.getElementById('field-ip').style.display = m === 'client' ? 'block' : 'none';
+  // 切换时重新加载该模式的日志
+  document.getElementById('log-viewer').innerHTML = '';
+  state[mode].logOffset = 0;
+  poll();
+}
+
+function toggleAutoScroll() {
+  autoScroll = !autoScroll;
+  document.getElementById('scroll-label').textContent = autoScroll ? '开' : '关';
+}
+
+async function clearLogs() {
+  await fetch('/api/logs/clear', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ mode }) });
+  document.getElementById('log-viewer').innerHTML = '';
+  state[mode].logOffset = 0;
+}
+
+function appendLogs(logs) {
+  const viewer = document.getElementById('log-viewer');
+  logs.forEach(l => {
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+    div.innerHTML = `<span class="log-time">${l.time}</span><span class="log-level ${l.level}">${l.level}</span><span class="log-msg">${escHtml(l.msg)}</span>`;
+    viewer.appendChild(div);
+  });
+  if (autoScroll) viewer.scrollTop = viewer.scrollHeight;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function poll() {
+  try {
+    const s = state[mode];
+    const [st, lg] = await Promise.all([
+      fetch(`/api/status?mode=${mode}`).then(r => r.json()),
+      fetch(`/api/logs?mode=${mode}&since=${s.logOffset}`).then(r => r.json()),
+    ]);
+    updateStatus(st);
+    if (lg.logs.length) { appendLogs(lg.logs); s.logOffset = lg.total; }
+  } catch(e) {}
+}
+
+function updateStatus(st) {
+  state[mode].running = st.running;
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  const btn = document.getElementById('btn-main');
+  const up  = document.getElementById('uptime-text');
+  const label = mode === 'server' ? '服务端' : '客户端';
+
+  dot.classList.toggle('on', st.running);
+  txt.textContent = st.running ? `${label} 运行中` : `${label} 未运行`;
+  btn.textContent = st.running ? `停止${label}` : `启动${label}`;
+  btn.className = 'btn ' + (st.running ? 'btn-stop' : 'btn-start');
+  up.textContent = st.running ? `运行时长: ${fmtUptime(st.uptime)}` : '';
+}
+
+function fmtUptime(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':');
+}
+
+async function toggleVPN() {
+  const btn = document.getElementById('btn-main');
+  btn.disabled = true;
+  try {
+    if (!state[mode].running) {
+      await fetch('/api/start', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          mode,
+          server_ip: document.getElementById('cfg-ip').value,
+          port: parseInt(document.getElementById('cfg-port').value),
+        }),
+      });
+    } else {
+      await fetch('/api/stop', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ mode }),
+      });
+    }
+    await poll();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+setMode('server');
+poll();
+setInterval(poll, 1500);
+</script>
+</body>
+</html>

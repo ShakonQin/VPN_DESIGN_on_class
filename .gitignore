@@ -1,0 +1,60 @@
+# ========== Python 核心忽略项 ==========
+# Python 字节码缓存文件夹（必须忽略）
+__pycache__/
+# Python 编译文件
+*.py[cod]
+*$py.class
+*.so
+# Python 打包/构建产物
+build/
+dist/
+eggs/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# ========== 虚拟环境（必须忽略，体积极大且为本地环境） ==========
+# 忽略虚拟环境目录（根据你的报错，这是核心问题）
+vpn_design/
+.venv/
+venv/
+
+# 同时保留之前给你的其他忽略项（Python缓存、IDE配置、密钥等）
+__pycache__/
+.idea/
+*.key
+*.crt
+# ...（其他之前的内容保持不变）
+.venv/
+venv/
+env/
+ENV/
+
+# ========== IDE 本地配置文件 ==========
+# PyCharm 配置文件夹
+.idea/
+# VSCode 配置
+.vscode/
+# vim 临时文件
+*.swp
+*.swo
+
+# ========== 系统临时文件 ==========
+# macOS 文件夹元数据
+.DS_Store
+# Windows 缩略图缓存
+Thumbs.db
+
+# ========== 日志文件 ==========
+*.log
+logs/
+
+# ========== 敏感密钥/证书（绝对禁止上传公网仓库） ==========
+server.key
+server.crt
+*.pem
+
+# ========== 本地敏感配置（按需开启） ==========
+# 如果 config.py 包含密码、密钥等敏感信息，取消下面的注释忽略该文件
+# 建议额外创建 config.example.py 作为无敏感信息的配置模板提交到仓库
+# config.py
